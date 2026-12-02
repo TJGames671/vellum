@@ -21,7 +21,7 @@ export interface GeneratedImageResult {
   enhancedPrompt: string;
   width: number;
   height: number;
-  engineUsed: 'flux-schnell' | 'flux' | 'turbo';
+  engineUsed: 'flux-schnell' | 'flux' | 'turbo' | 'vellum-brand';
 }
 
 export function extractPreviousImageAlt(
@@ -108,6 +108,7 @@ export function detectImageRequest(
   // Direct explicit generation phrasing
   const explicitPatterns: RegExp[] = [
     /^(?:please\s+|can you\s+|could you\s+|would you\s+)?(?:generate|create|make|render|produce|design|draw|paint|sketch|illustrate)\s+(?:me\s+)?(?:a|an|the)?\s*(?:(?:high[- ]quality|detailed|realistic|photorealistic|cute|cool|beautiful|awesome|epic|simple|minimalist|anime|watercolor|3d|oil)\s+)*(?:picture|pic|image|photo|photograph|artwork|art|illustration|portrait|painting|drawing|sketch|wallpaper|poster|logo|icon|avatar|scene)\s+(?:of|about|for|with|showing|featuring)?\s*(.+)/i,
+    /^(?:please\s+|can you\s+|could you\s+|would you\s+)?(?:generate|create|make|render|produce|design|draw|paint|sketch|illustrate|show me|give me|send me)\s+(?:me\s+)?(?:the\s+)?((?:vellum(?:\s+ai)?|this\s+app(?:'s)?|the\s+app(?:'s)?|studio)\s+(?:logo|icon|emblem|brand\s+mark).*)/i,
     /^(?:please\s+|can you\s+|could you\s+|would you\s+)?(?:show me|give me|send me)\s+(?:a|an)?\s*(?:(?:generated|custom|new|ai)\s+)?(?:picture|pic|image|photo|drawing|illustration|artwork|wallpaper|painting)\s+(?:of|with|showing|featuring)\s+(.+)/i,
     /^(?:please\s+|can you\s+|could you\s+|would you\s+)?(?:draw|paint|sketch|illustrate)\s+(?:me\s+)?(.+)/i,
     /^(?:please\s+|can you\s+|could you\s+)?design\s+(?:me\s+)?(?:a|an)?\s*(?:logo|wallpaper|poster|icon|avatar|cover art|banner)\s+(?:for|of|with)?\s*(.+)/i,
@@ -155,6 +156,11 @@ export function enhanceImagePrompt(rawSubject: string): {
   const { width, height } = chooseDimensions(cleanSubject);
   const lower = cleanSubject.toLowerCase();
 
+  const isVellumLogo = isVellumLogoSubject(cleanSubject);
+  const effectiveSubject = isVellumLogo
+    ? `${cleanSubject}, rounded square vector badge icon with a subtle emerald-teal (#1F4E43, #358877) to warm amber-gold (#CF8E3E) gradient outline and nested double V-shaped chevron monogram in the center`
+    : cleanSubject;
+
   const hasExplicitStyle =
     /\b(photorealistic|photo|photograph|hyperrealistic|anime|manga|studio ghibli|watercolor|oil painting|acrylic|pixel art|3d render|blender|pixar|unreal engine|sketch|pencil|charcoal|minimalist|flat vector|logo|cyberpunk|synthwave|retro|vintage|cartoon|comic|stained glass|ukiyo-e|impressionist|isometric|cinematic)\b/i.test(
       lower
@@ -162,9 +168,9 @@ export function enhanceImagePrompt(rawSubject: string): {
 
   if (hasExplicitStyle) {
     const enhanced =
-      cleanSubject.split(/\s+/).length >= 10
-        ? `${cleanSubject}, masterpiece quality, sharp focus, rich detail, balanced composition`
-        : `${cleanSubject}, crisp detail, harmonious lighting, balanced composition, high quality`;
+      effectiveSubject.split(/\s+/).length >= 10
+        ? `${effectiveSubject}, masterpiece quality, sharp focus, rich detail, balanced composition`
+        : `${effectiveSubject}, crisp detail, harmonious lighting, balanced composition, high quality`;
     return { cleanSubject, enhancedPrompt: enhanced, width, height };
   }
 
@@ -336,6 +342,43 @@ async function fetchPollinationsImage(
   return null;
 }
 
+function isVellumLogoSubject(subject: string): boolean {
+  const lower = subject.toLowerCase();
+  const mentionsLogoMark = /\b(logo|icon|emblem|brand\s*mark)\b/i.test(lower);
+  if (!mentionsLogoMark) return false;
+  return (
+    /\bvellum\b/i.test(lower) ||
+    /\b(this app|the app|in the app|studio|your logo|your icon)\b/i.test(lower)
+  );
+}
+
+function wantsStylizedRemix(subject: string): boolean {
+  return /\b(3d|render|cyberpunk|synthwave|watercolor|oil painting|acrylic|anime|manga|pixel art|stained glass|neon|marble|wood|metal|gold statue|photorealistic|realistic photo|cartoon|comic|sketch|pencil|charcoal|vintage|retro|holographic|glassmorphic)\b/i.test(
+    subject.toLowerCase()
+  );
+}
+
+function buildExactStudioLogoSvg(): string {
+  return [
+    '<svg width="1024" height="1024" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">',
+    '  <defs>',
+    '    <linearGradient id="vellum-grad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">',
+    '      <stop offset="0%" stop-color="#1F4E43" />',
+    '      <stop offset="52%" stop-color="#358877" />',
+    '      <stop offset="100%" stop-color="#CF8E3E" />',
+    '    </linearGradient>',
+    '    <linearGradient id="vellum-inner" x1="10" y1="12" x2="30" y2="30" gradientUnits="userSpaceOnUse">',
+    '      <stop offset="0%" stop-color="#4FA892" />',
+    '      <stop offset="100%" stop-color="#D99B4E" />',
+    '    </linearGradient>',
+    '  </defs>',
+    '  <rect x="3.5" y="3.5" width="33" height="33" rx="10" fill="url(#vellum-grad)" fill-opacity="0.1" stroke="url(#vellum-grad)" stroke-width="2" />',
+    '  <path d="M12.5 13.5L20 26.5L27.5 13.5" stroke="url(#vellum-grad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />',
+    '  <path d="M16.5 13.5L20 19.8L23.5 13.5" stroke="url(#vellum-inner)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />',
+    '</svg>',
+  ].join('\n');
+}
+
 export async function generatePicture(
   rawSubject: string,
   onStatus?: (status: string) => void,
@@ -346,6 +389,19 @@ export async function generatePicture(
   const { cleanSubject, enhancedPrompt, width, height } = enhanceImagePrompt(rawSubject);
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const id = `img_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+
+  if (isVellumLogoSubject(cleanSubject) && !wantsStylizedRemix(cleanSubject)) {
+    const filename = `${id}.svg`;
+    fs.writeFileSync(path.join(GENERATED_IMAGES_DIR, filename), buildExactStudioLogoSvg(), 'utf-8');
+    return {
+      url: `/generated-images/${filename}`,
+      alt: cleanSubject || 'Vellum AI Logo',
+      enhancedPrompt: 'Exact Vellum AI StudioLogo vector mark',
+      width: 1024,
+      height: 1024,
+      engineUsed: 'vellum-brand',
+    };
+  }
 
   const startedAt = Date.now();
   const heartbeat = setInterval(() => {
