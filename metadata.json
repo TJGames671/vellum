@@ -1,0 +1,6 @@
+{
+  "name": "Vellum AI Studio",
+  "description": "A warm modern creative studio conversational AI website powered by your own custom AI model, with Google Sign-In, auto-saved chats, adaptive personality memory, and exportable HTML/CSS/JS starter files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

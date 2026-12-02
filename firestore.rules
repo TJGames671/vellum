@@ -1,0 +1,332 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'theme',
+          'toneStyle',
+          'responseLength',
+          'interests',
+          'learnedTraits',
+          'autoAdapt',
+          'systemDirective',
+          'customCorpus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'displayName',
+          'theme',
+          'toneStyle',
+          'responseLength',
+          'interests',
+          'learnedTraits',
+          'autoAdapt',
+          'systemDirective',
+          'customCorpus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && data.theme is string
+        && data.theme.size() <= 16
+        && data.theme in ['light', 'dark', 'system']
+        && data.toneStyle is string
+        && data.toneStyle.size() >= 1
+        && data.toneStyle.size() <= 80
+        && data.responseLength is string
+        && data.responseLength.size() <= 20
+        && data.responseLength in ['concise', 'balanced', 'detailed']
+        && data.interests is list
+        && data.interests.size() <= 20
+        && (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 60))
+        && data.learnedTraits is list
+        && data.learnedTraits.size() <= 25
+        && (data.learnedTraits.size() == 0 || (data.learnedTraits[0] is string && data.learnedTraits[0].size() <= 120))
+        && data.autoAdapt is bool
+        && data.systemDirective is string
+        && data.systemDirective.size() <= 2000
+        && data.customCorpus is string
+        && data.customCorpus.size() <= 50000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidThread(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'title',
+          'preview',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'title',
+          'preview',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.preview is string
+        && data.preview.size() <= 240
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId, threadId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'threadId',
+          'role',
+          'content',
+          'tokenCount',
+          'adaptedFor',
+          'sourceMode',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'threadId',
+          'role',
+          'content',
+          'tokenCount',
+          'adaptedFor',
+          'sourceMode',
+          'createdAt'
+        ])
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.threadId is string
+        && data.threadId.size() >= 1
+        && data.threadId.size() <= 128
+        && data.threadId == threadId
+        && data.role is string
+        && data.role.size() <= 16
+        && data.role in ['user', 'assistant']
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 24000
+        && data.tokenCount is int
+        && data.tokenCount >= 0
+        && data.tokenCount <= 100000
+        && data.adaptedFor is list
+        && data.adaptedFor.size() <= 10
+        && (data.adaptedFor.size() == 0 || (data.adaptedFor[0] is string && data.adaptedFor[0].size() <= 80))
+        && data.sourceMode is string
+        && data.sourceMode.size() <= 16
+        && data.sourceMode in ['builtin', 'external']
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId}/profile/{profileDocId} {
+      allow get: if isOwner(userId) && isValidId(profileDocId) && profileDocId == 'preferences';
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(profileDocId)
+        && profileDocId == 'preferences'
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(profileDocId)
+        && profileDocId == 'preferences'
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'theme',
+          'toneStyle',
+          'responseLength',
+          'interests',
+          'learnedTraits',
+          'autoAdapt',
+          'systemDirective',
+          'customCorpus',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(profileDocId) && profileDocId == 'preferences';
+    }
+
+    match /users/{userId}/threads/{threadId} {
+      allow get: if isOwner(userId) && isValidId(threadId);
+      allow list: if isOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(threadId)
+        && isValidThread(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(threadId)
+        && isValidThread(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'preview',
+          'messageCount',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(threadId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && get(/databases/$(database)/documents/users/$(userId)/threads/$(threadId)).data.ownerUid == request.auth.uid;
+        allow list: if isOwner(userId)
+          && isValidId(threadId)
+          && existing().ownerUid == request.auth.uid
+          && existing().threadId == threadId;
+        allow create: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), userId, threadId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)/threads/$(threadId)).data.ownerUid == request.auth.uid;
+        allow update: if false;
+        allow delete: if isOwner(userId)
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && get(/databases/$(database)/documents/users/$(userId)/threads/$(threadId)).data.ownerUid == request.auth.uid;
+      }
+    }
+
+    function isValidSharedKnowledge(data) {
+      return data.keys().hasAll([
+          'contributorUid',
+          'visibility',
+          'query',
+          'normalizedQuery',
+          'answer',
+          'keywords',
+          'sources',
+          'isTimeSensitive',
+          'learnedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'contributorUid',
+          'visibility',
+          'query',
+          'normalizedQuery',
+          'answer',
+          'keywords',
+          'sources',
+          'isTimeSensitive',
+          'learnedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.contributorUid is string
+        && isValidId(data.contributorUid)
+        && data.visibility is string
+        && data.visibility.size() <= 16
+        && data.visibility == 'shared'
+        && data.query is string
+        && data.query.size() >= 1
+        && data.query.size() <= 300
+        && data.normalizedQuery is string
+        && data.normalizedQuery.size() >= 1
+        && data.normalizedQuery.size() <= 300
+        && data.answer is string
+        && data.answer.size() >= 1
+        && data.answer.size() <= 6000
+        && data.keywords is list
+        && data.keywords.size() <= 16
+        && (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 64))
+        && data.sources is list
+        && data.sources.size() <= 5
+        && (data.sources.size() == 0 || (data.sources[0] is string && data.sources[0].size() <= 500))
+        && data.isTimeSensitive is bool
+        && data.learnedAt is string
+        && data.learnedAt.size() >= 1
+        && data.learnedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /shared_knowledge/{knowledgeId} {
+      allow get: if isSignedIn()
+        && isValidId(knowledgeId)
+        && existing().visibility == 'shared';
+      allow list: if isSignedIn() && existing().visibility == 'shared';
+      allow create: if isSignedIn()
+        && isValidId(knowledgeId)
+        && isValidSharedKnowledge(incoming())
+        && incoming().contributorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(knowledgeId)
+        && isValidSharedKnowledge(incoming())
+        && incoming().contributorUid == existing().contributorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().query == existing().query
+        && incoming().normalizedQuery == existing().normalizedQuery
+        && incoming().visibility == existing().visibility
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'answer',
+          'keywords',
+          'sources',
+          'isTimeSensitive',
+          'learnedAt',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

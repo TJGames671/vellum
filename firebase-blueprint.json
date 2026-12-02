@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user preferences, studio theme choice, custom model corpus, and adaptive personality/interests memory.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional display name for personalized greeting.",
+          "maxLength": 120
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "Selected appearance mode in Settings."
+        },
+        "toneStyle": {
+          "type": "string",
+          "description": "Preferred AI communication style (e.g., Warm & Collaborative, Analytical & Direct).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "responseLength": {
+          "type": "string",
+          "enum": ["concise", "balanced", "detailed"],
+          "description": "Preferred depth and verbosity of AI responses."
+        },
+        "interests": {
+          "type": "array",
+          "description": "Explicit user topics and domains of interest."
+        },
+        "learnedTraits": {
+          "type": "array",
+          "description": "Personality cues and interests automatically distilled from past chats."
+        },
+        "autoAdapt": {
+          "type": "boolean",
+          "description": "Whether the AI automatically learns from conversations to adapt responses."
+        },
+        "systemDirective": {
+          "type": "string",
+          "description": "Custom base instruction guiding the user's AI model.",
+          "maxLength": 2000
+        },
+        "customCorpus": {
+          "type": "string",
+          "description": "Custom training text corpus saved for the built-in neural/n-gram model.",
+          "maxLength": 50000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "theme",
+        "toneStyle",
+        "responseLength",
+        "interests",
+        "learnedTraits",
+        "autoAdapt",
+        "systemDirective",
+        "customCorpus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A saved conversational thread belonging to a specific signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "preview": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "preview",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual message within a user's saved chat thread.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24000
+        },
+        "tokenCount": {
+          "type": "integer"
+        },
+        "adaptedFor": {
+          "type": "array",
+          "description": "List of active personality/interest cues used when generating this reply."
+        },
+        "sourceMode": {
+          "type": "string",
+          "enum": ["builtin", "external"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "threadId",
+        "role",
+        "content",
+        "tokenCount",
+        "adaptedFor",
+        "sourceMode",
+        "createdAt"
+      ]
+    },
+    "SharedKnowledgeEntry": {
+      "title": "SharedKnowledgeEntry",
+      "description": "Self-improved factual knowledge learned from live web searches and shared across every user.",
+      "type": "object",
+      "properties": {
+        "contributorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["shared"]
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "normalizedQuery": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Up to 16 normalized keywords extracted from the query and answer."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Up to 5 supporting source URLs from the web search."
+        },
+        "isTimeSensitive": {
+          "type": "boolean"
+        },
+        "learnedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "contributorUid",
+        "visibility",
+        "query",
+        "normalizedQuery",
+        "answer",
+        "keywords",
+        "sources",
+        "isTimeSensitive",
+        "learnedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileDocId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings, theme, custom corpus, and adaptive personality preferences."
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Auto-saved chat threads scoped strictly to the owning user."
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Ordered conversational messages inside a user's saved thread."
+    },
+    "/shared_knowledge/{knowledgeId}": {
+      "schema": { "$ref": "#/entities/SharedKnowledgeEntry" },
+      "description": "Global self-improved knowledge learned from web searches and shared across all users."
+    }
+  }
+}
