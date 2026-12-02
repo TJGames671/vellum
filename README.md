@@ -4,6 +4,8 @@
 
 # Vellum AI
 
-A fast, 
+A fast and reliable AI created by Thong Kai Sheng.
+
+(althought our account is called TJGames, this is an AI, not an app.)
 
 </div>
